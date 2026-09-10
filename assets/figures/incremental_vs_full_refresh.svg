@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="bar-full" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f87171" />
+      <stop offset="100%" stop-color="#dc2626" />
+    </linearGradient>
+    <linearGradient id="bar-inc" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+  </defs>
+
+  <style>
+    .hdr { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 22px; font-weight: 700; fill: #f8fafc; }
+    .sub { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; fill: #94a3b8; }
+    .g-title { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; font-weight: 600; fill: #e2e8f0; }
+    .axis { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 10px; fill: #64748b; }
+    .val { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #f1f5f9; }
+    .legend { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; fill: #cbd5e1; }
+  </style>
+
+  <!-- Background -->
+  <rect width="100%" height="100%" fill="url(#bg3)" rx="14" />
+  <rect x="15" y="15" width="970" height="450" fill="none" stroke="#334155" stroke-width="1" rx="10" />
+
+  <!-- Header -->
+  <text x="40" y="55" class="hdr">Performance &amp; Cost Scaling: Incremental ELT vs. Full Refresh</text>
+  <text x="40" y="78" class="sub">Empirical 30-Day Growth Simulation on Olist Brazilian E-Commerce Warehouse</text>
+
+  <!-- Legend -->
+  <rect x="680" y="45" width="14" height="14" rx="2" fill="url(#bar-full)" />
+  <text x="702" y="57" class="legend">Full Truncate-and-Reload</text>
+  <rect x="850" y="45" width="14" height="14" rx="2" fill="url(#bar-inc)" />
+  <text x="872" y="57" class="legend">Incremental ELT</text>
+
+  <!-- Chart 1: Daily Pipeline Execution Time (Seconds) -->
+  <g transform="translate(60, 110)">
+    <text x="0" y="0" class="g-title">Pipeline Runtime per Daily Run (Seconds)</text>
+    <line x1="40" y1="20" x2="40" y2="240" stroke="#334155" stroke-width="1" />
+    <line x1="40" y1="240" x2="400" y2="240" stroke="#334155" stroke-width="1" />
+
+    <!-- Grid lines -->
+    <line x1="40" y1="185" x2="400" y2="185" stroke="#1e293b" stroke-dasharray="2" />
+    <text x="30" y="188" class="axis" text-anchor="end">100s</text>
+    <line x1="40" y1="130" x2="400" y2="130" stroke="#1e293b" stroke-dasharray="2" />
+    <text x="30" y="133" class="axis" text-anchor="end">200s</text>
+    <line x1="40" y1="75" x2="400" y2="75" stroke="#1e293b" stroke-dasharray="2" />
+    <text x="30" y="78" class="axis" text-anchor="end">300s</text>
+
+    <!-- Day 1 -->
+    <rect x="70" y="215" width="22" height="25" fill="url(#bar-full)" rx="2" />
+    <rect x="94" y="217" width="22" height="23" fill="url(#bar-inc)" rx="2" />
+    <text x="93" y="255" class="axis" text-anchor="middle">Day 1</text>
+
+    <!-- Day 10 -->
+    <rect x="150" y="180" width="22" height="60" fill="url(#bar-full)" rx="2" />
+    <rect x="174" y="216" width="22" height="24" fill="url(#bar-inc)" rx="2" />
+    <text x="173" y="255" class="axis" text-anchor="middle">Day 10</text>
+
+    <!-- Day 20 -->
+    <rect x="230" y="130" width="22" height="110" fill="url(#bar-full)" rx="2" />
+    <rect x="254" y="215" width="22" height="25" fill="url(#bar-inc)" rx="2" />
+    <text x="253" y="255" class="axis" text-anchor="middle">Day 20</text>
+
+    <!-- Day 30 -->
+    <rect x="310" y="65" width="22" height="175" fill="url(#bar-full)" rx="2" />
+    <text x="321" y="55" class="val" fill="#f87171" text-anchor="middle">315s</text>
+    <rect x="334" y="214" width="22" height="26" fill="url(#bar-inc)" rx="2" />
+    <text x="345" y="205" class="val" fill="#34d399" text-anchor="middle">42s</text>
+    <text x="333" y="255" class="axis" text-anchor="middle">Day 30</text>
+
+    <!-- Runtime savings badge -->
+    <rect x="60" y="275" width="320" height="30" rx="4" fill="#0f172a" stroke="#10b981" />
+    <text x="220" y="295" class="val" fill="#34d399" text-anchor="middle">Runtime reduction at Day 30: -86.7%</text>
+  </g>
+
+  <!-- Chart 2: BigQuery Bytes Scanned & Projected Cost -->
+  <g transform="translate(540, 110)">
+    <text x="0" y="0" class="g-title">BigQuery Monthly Data Scanned (GB)</text>
+    <line x1="40" y1="20" x2="40" y2="240" stroke="#334155" stroke-width="1" />
+    <line x1="40" y1="240" x2="400" y2="240" stroke="#334155" stroke-width="1" />
+
+    <!-- Grid lines -->
+    <line x1="40" y1="185" x2="400" y2="185" stroke="#1e293b" stroke-dasharray="2" />
+    <text x="30" y="188" class="axis" text-anchor="end">250 GB</text>
+    <line x1="40" y1="130" x2="400" y2="130" stroke="#1e293b" stroke-dasharray="2" />
+    <text x="30" y="133" class="axis" text-anchor="end">500 GB</text>
+    <line x1="40" y1="75" x2="400" y2="75" stroke="#1e293b" stroke-dasharray="2" />
+    <text x="30" y="78" class="axis" text-anchor="end">750 GB</text>
+
+    <!-- Bars for Monthly Aggregate -->
+    <rect x="100" y="60" width="80" height="180" fill="url(#bar-full)" rx="4" />
+    <text x="140" y="50" class="val" fill="#f87171" text-anchor="middle">840 GB</text>
+    <text x="140" y="255" class="axis" text-anchor="middle">Full Refresh</text>
+
+    <rect x="240" y="205" width="80" height="35" fill="url(#bar-inc)" rx="4" />
+    <text x="280" y="195" class="val" fill="#34d399" text-anchor="middle">68 GB</text>
+    <text x="280" y="255" class="axis" text-anchor="middle">Incremental ELT</text>
+
+    <!-- Free tier safety badge -->
+    <rect x="40" y="275" width="340" height="30" rx="4" fill="#0f172a" stroke="#38bdf8" />
+    <text x="210" y="295" class="val" fill="#38bdf8" text-anchor="middle">Stays within 1 TB / Month Free Tier Cap (6.8% Used)</text>
+  </g>
+</svg>

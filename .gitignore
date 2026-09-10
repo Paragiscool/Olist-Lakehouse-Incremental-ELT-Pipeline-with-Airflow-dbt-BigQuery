@@ -1,0 +1,12 @@
+.env
+*.json
+!dbt_project.yml
+__pycache__/
+.venv/
+*.pyc
+dbt_packages/
+logs/
+target/
+data/drops/
+*.parquet
+.DS_Store

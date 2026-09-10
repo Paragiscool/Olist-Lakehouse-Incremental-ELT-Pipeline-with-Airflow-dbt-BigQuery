@@ -1,0 +1,72 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: "Core sales orders fact table partitioned by month on purchase timestamp"
+    columns:
+      - name: order_id
+        description: "Primary key for orders"
+        tests:
+          - not_null
+          - unique
+      - name: customer_id
+        description: "Foreign key to dim_customers"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_id
+      - name: order_gross_total
+        tests:
+          - not_null
+
+  - name: fct_order_items
+    description: "Line-item fact table with economic split and SCD2 dimension attributes at time of sale"
+    columns:
+      - name: order_item_key
+        description: "Composite surrogate primary key"
+        tests:
+          - not_null
+          - unique
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('fct_orders')
+              field: order_id
+      - name: price
+        tests:
+          - not_null
+
+  - name: dim_customers
+    description: "Customer dimension with lifetime aggregate metrics and RFM buyer segment"
+    columns:
+      - name: customer_id
+        tests:
+          - not_null
+          - unique
+      - name: customer_unique_id
+        tests:
+          - not_null
+
+  - name: dim_sellers
+    description: "SCD Type 2 seller dimension tracking geographical relocations across drops"
+    columns:
+      - name: seller_sk
+        tests:
+          - not_null
+          - unique
+      - name: seller_id
+        tests:
+          - not_null
+
+  - name: dim_products
+    description: "SCD Type 2 product dimension tracking categorizations and weight specifications"
+    columns:
+      - name: product_sk
+        tests:
+          - not_null
+          - unique
+      - name: product_id
+        tests:
+          - not_null

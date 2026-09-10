@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: raw
+    database: "{{ env_var('GOOGLE_CLOUD_PROJECT', 'olist-lakehouse-prod') }}"
+    schema: "{{ env_var('BIGQUERY_DATASET_RAW', 'raw') }}"
+    tables:
+      - name: raw_orders
+        description: "Raw Olist orders table partitioned by extract date"
+      - name: raw_order_items
+        description: "Raw line item details for orders"
+      - name: raw_customers
+        description: "Raw customer records mapping customer_id to customer_unique_id"
+      - name: raw_sellers
+        description: "Raw seller operational location data"
+      - name: raw_products
+        description: "Raw catalog product specifications and categories"
+      - name: raw_order_payments
+        description: "Raw customer payment transactions per order"
+      - name: raw_order_reviews
+        description: "Raw customer feedback and ratings per order"

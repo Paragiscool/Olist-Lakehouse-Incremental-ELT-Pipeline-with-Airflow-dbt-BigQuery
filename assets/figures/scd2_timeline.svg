@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d16" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="red-card" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0.25" />
+    </linearGradient>
+    <linearGradient id="green-card" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#064e3b" stop-opacity="0.25" />
+    </linearGradient>
+    <filter id="shadow2" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.5" />
+    </filter>
+  </defs>
+
+  <style>
+    .header { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 22px; font-weight: 700; fill: #f8fafc; }
+    .subhead { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; fill: #94a3b8; }
+    .col-title { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 15px; font-weight: 700; }
+    .mono { font-family: 'Consolas', monospace; font-size: 11px; fill: #cbd5e1; }
+    .label { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; fill: #94a3b8; }
+    .bold-green { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #34d399; }
+    .bold-red { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #f87171; }
+  </style>
+
+  <!-- Background -->
+  <rect width="100%" height="100%" fill="url(#bg2)" rx="14" />
+  <rect x="15" y="15" width="970" height="470" fill="none" stroke="#1f2937" stroke-width="1" rx="10" />
+
+  <!-- Header -->
+  <text x="40" y="55" class="header">Slowly Changing Dimension (SCD Type 2) Lifecycle</text>
+  <text x="40" y="78" class="subhead">Preserving Point-in-Time Fact Lineage vs. Destructive Overwrite on Dimension Mutation</text>
+
+  <!-- LEFT PANEL: SCD Type 1 (Naive Overwrite) -->
+  <rect x="40" y="110" width="430" height="345" rx="8" fill="url(#red-card)" stroke="#ef4444" stroke-width="1" filter="url(#shadow2)" />
+  <text x="60" y="140" class="col-title" fill="#f87171">✕ SCD Type 1: In-Place Overwrite (History Lost)</text>
+  
+  <!-- Step 1 Day 1 -->
+  <rect x="60" y="160" width="390" height="60" rx="4" fill="#1f2937" stroke="#374151" />
+  <text x="75" y="180" class="label">Day 1 Drop (2023-01-04): Seller registered in Campinas</text>
+  <text x="75" y="202" class="mono">seller_0025 | Campinas, SP | Items Sold: 14</text>
+
+  <!-- Step 2 Mutation Day 2 -->
+  <rect x="60" y="235" width="390" height="75" rx="4" fill="#1f2937" stroke="#ef4444" />
+  <text x="75" y="255" class="bold-red">Day 2 Drop (2023-01-07): Seller relocates to Porto Alegre</text>
+  <text x="75" y="275" class="mono">UPDATE sellers SET city='Porto Alegre' WHERE id='0025'</text>
+  <text x="75" y="295" class="label" fill="#fca5a5">Overwrites previous row! History of Campinas is destroyed.</text>
+
+  <!-- Flaw explanation -->
+  <rect x="60" y="325" width="390" height="110" rx="4" fill="#0f172a" stroke="#ef4444" stroke-dasharray="3" />
+  <text x="75" y="348" class="bold-red">Impact on Analytics / BI Capstone:</text>
+  <text x="75" y="370" class="label">• All Day 1 orders now appear fulfilled from Porto Alegre!</text>
+  <text x="75" y="390" class="label">• Freight &amp; delivery duration calculations are invalid.</text>
+  <text x="75" y="410" class="label">• Regional sales capstone reports show skewed historical distribution.</text>
+
+  <!-- RIGHT PANEL: SCD Type 2 (dbt Snapshot) -->
+  <rect x="520" y="110" width="440" height="345" rx="8" fill="url(#green-card)" stroke="#10b981" stroke-width="1" filter="url(#shadow2)" />
+  <text x="540" y="140" class="col-title" fill="#34d399">✓ SCD Type 2: dbt Snapshot (Audit Trail Preserved)</text>
+
+  <!-- Snapshot Table Row 1 -->
+  <rect x="540" y="160" width="400" height="70" rx="4" fill="#1f2937" stroke="#374151" />
+  <text x="555" y="180" class="bold-green">Version 1 (Recorded Day 1: 2023-01-04)</text>
+  <text x="555" y="198" class="mono">seller_0025 | Campinas, SP</text>
+  <text x="555" y="216" class="mono" fill="#94a3b8">dbt_valid_from: 2023-01-04 | dbt_valid_to: 2023-01-07</text>
+
+  <!-- Snapshot Table Row 2 -->
+  <rect x="540" y="245" width="400" height="70" rx="4" fill="#1f2937" stroke="#10b981" />
+  <text x="555" y="265" class="bold-green">Version 2 (Inserted Day 2: 2023-01-07 — Current)</text>
+  <text x="555" y="283" class="mono">seller_0025 | Porto Alegre, RS</text>
+  <text x="555" y="301" class="mono" fill="#94a3b8">dbt_valid_from: 2023-01-07 | dbt_valid_to: NULL (Active)</text>
+
+  <!-- Benefit explanation -->
+  <rect x="540" y="330" width="400" height="105" rx="4" fill="#0f172a" stroke="#10b981" stroke-dasharray="3" />
+  <text x="555" y="352" class="bold-green">Point-in-Time Join Integrity in int_order_items:</text>
+  <text x="555" y="372" class="label">order_timestamp &gt;= valid_from AND (order_timestamp &lt; valid_to OR NULL)</text>
+  <text x="555" y="392" class="label">• Day 1 orders join accurately to Campinas.</text>
+  <text x="555" y="412" class="label">• Day 2+ orders join accurately to Porto Alegre.</text>
+</svg>

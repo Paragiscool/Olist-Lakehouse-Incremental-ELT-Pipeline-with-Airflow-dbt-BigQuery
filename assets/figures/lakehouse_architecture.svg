@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 620" width="100%" height="100%">
+  <defs>
+    <linearGradient id="grad-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="grad-card" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.9" />
+    </linearGradient>
+    <linearGradient id="blue-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#1d4ed8" />
+    </linearGradient>
+    <linearGradient id="purple-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8b5cf6" />
+      <stop offset="100%" stop-color="#6d28d9" />
+    </linearGradient>
+    <linearGradient id="amber-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+    <linearGradient id="emerald-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.4" />
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#64748b" />
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#3b82f6" />
+    </marker>
+  </defs>
+
+  <style>
+    .title { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 24px; font-weight: 700; fill: #f8fafc; }
+    .subtitle { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; fill: #94a3b8; }
+    .stage-title { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; font-weight: 700; fill: #f1f5f9; text-transform: uppercase; letter-spacing: 1px; }
+    .stage-sub { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; fill: #94a3b8; }
+    .card-title { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #e2e8f0; }
+    .card-detail { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 10px; fill: #94a3b8; }
+    .badge { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 9px; font-weight: 600; }
+  </style>
+
+  <!-- Background -->
+  <rect width="100%" height="100%" fill="url(#grad-bg)" rx="16" />
+  <rect x="20" y="20" width="1060" height="580" fill="none" stroke="#334155" stroke-width="1" rx="12" />
+
+  <!-- Header -->
+  <text x="50" y="65" class="title">Olist Lakehouse — End-to-End Incremental ELT Architecture</text>
+  <text x="50" y="88" class="subtitle">Simulated Operational Drops → Ingestion → BigQuery Raw → dbt Staging &amp; SCD2 Snapshots → Star Schema Marts</text>
+
+  <!-- Stage 1: Sources & Simulation -->
+  <rect x="50" y="125" width="210" height="425" rx="10" fill="url(#grad-card)" stroke="#3b82f6" stroke-width="1.5" filter="url(#shadow)" />
+  <rect x="50" y="125" width="210" height="42" rx="10" fill="url(#blue-grad)" />
+  <text x="75" y="151" class="stage-title">1. Operational Source</text>
+  
+  <rect x="65" y="185" width="180" height="65" rx="6" fill="#1e293b" stroke="#334155" />
+  <text x="78" y="208" class="card-title">Kaggle Olist Raw Archive</text>
+  <text x="78" y="225" class="card-detail">100k Brazilian eCommerce orders</text>
+  <text x="78" y="239" class="card-detail">8 Relational Entities (CSVs)</text>
+
+  <rect x="65" y="265" width="180" height="85" rx="6" fill="#1e293b" stroke="#3b82f6" stroke-dasharray="4" />
+  <text x="78" y="288" class="card-title">Drop Simulation Engine</text>
+  <text x="78" y="305" class="card-detail">Temporal Day-N batch partitioning</text>
+  <text x="78" y="320" class="card-detail">Deliberate dimension mutations</text>
+  <text x="78" y="335" class="card-detail">Sellers &amp; products attribute delta</text>
+
+  <rect x="65" y="365" width="180" height="75" rx="6" fill="#1e293b" stroke="#334155" />
+  <text x="78" y="388" class="card-title">Landing Zone / Metadata</text>
+  <text x="78" y="405" class="card-detail">_extracted_at, _batch_id metadata</text>
+  <text x="78" y="420" class="card-detail">Automated mutation audit CSV</text>
+
+  <rect x="65" y="455" width="180" height="75" rx="6" fill="#1e293b" stroke="#0ea5e9" />
+  <text x="78" y="478" class="card-title">Airflow 3.x Task SDK</text>
+  <text x="78" y="495" class="card-detail">simulate_daily_drop() task</text>
+  <text x="78" y="510" class="card-detail">Triggered via @daily schedule</text>
+
+  <!-- Flow Arrow 1 -> 2 -->
+  <line x1="260" y1="300" x2="305" y2="300" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrow-blue)" />
+
+  <!-- Stage 2: Ingestion & Raw Warehouse -->
+  <rect x="315" y="125" width="220" height="425" rx="10" fill="url(#grad-card)" stroke="#f59e0b" stroke-width="1.5" filter="url(#shadow)" />
+  <rect x="315" y="125" width="220" height="42" rx="10" fill="url(#amber-grad)" />
+  <text x="335" y="151" class="stage-title">2. BigQuery Ingestion</text>
+
+  <rect x="330" y="185" width="190" height="75" rx="6" fill="#1e293b" stroke="#334155" />
+  <text x="345" y="208" class="card-title">Partitioned Raw Tables</text>
+  <text x="345" y="225" class="card-detail">raw_orders, raw_order_items</text>
+  <text x="345" y="239" class="card-detail">Partitioned by _extracted_date</text>
+  <text x="345" y="251" class="card-detail">Clustered by primary keys</text>
+
+  <rect x="330" y="275" width="190" height="75" rx="6" fill="#1e293b" stroke="#334155" />
+  <text x="345" y="298" class="card-title">Dimension Raw Tables</text>
+  <text x="345" y="315" class="card-detail">raw_sellers, raw_products</text>
+  <text x="345" y="329" class="card-detail">raw_customers, raw_payments</text>
+  <text x="345" y="343" class="card-detail">raw_reviews</text>
+
+  <rect x="330" y="365" width="190" height="75" rx="6" fill="#1e293b" stroke="#334155" />
+  <text x="345" y="388" class="card-title">Idempotent Loading</text>
+  <text x="345" y="405" class="card-detail">WRITE_APPEND with audit stamp</text>
+  <text x="345" y="420" class="card-detail">Zero duplicated batches</text>
+  <text x="345" y="433" class="card-detail">Schema autodetection</text>
+
+  <rect x="330" y="455" width="190" height="75" rx="6" fill="#1e293b" stroke="#f59e0b" />
+  <text x="345" y="478" class="card-title">Airflow 3.x Task SDK</text>
+  <text x="345" y="495" class="card-detail">load_raw_to_bigquery() task</text>
+  <text x="345" y="510" class="card-detail">Partition replacement support</text>
+
+  <!-- Flow Arrow 2 -> 3 -->
+  <line x1="535" y1="300" x2="580" y2="300" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- Stage 3: dbt Transform & SCD2 Snapshots -->
+  <rect x="590" y="125" width="225" height="425" rx="10" fill="url(#grad-card)" stroke="#8b5cf6" stroke-width="1.5" filter="url(#shadow)" />
+  <rect x="590" y="125" width="225" height="42" rx="10" fill="url(#purple-grad)" />
+  <text x="610" y="151" class="stage-title">3. dbt SCD2 &amp; Staging</text>
+
+  <rect x="605" y="185" width="195" height="75" rx="6" fill="#1e293b" stroke="#8b5cf6" />
+  <text x="618" y="208" class="card-title">dbt Snapshots (SCD Type 2)</text>
+  <text x="618" y="225" class="card-detail">snap_sellers: city/state checks</text>
+  <text x="618" y="239" class="card-detail">snap_products: category checks</text>
+  <text x="618" y="251" class="card-detail">Maintains dbt_valid_from / to</text>
+
+  <rect x="605" y="275" width="195" height="75" rx="6" fill="#1e293b" stroke="#334155" />
+  <text x="618" y="298" class="card-title">dbt Staging (Silver Views)</text>
+  <text x="618" y="315" class="card-detail">stg_orders, stg_order_items</text>
+  <text x="618" y="329" class="card-detail">1:1 Cleaned, cast, typed</text>
+  <text x="618" y="343" class="card-detail">Null checks &amp; key surrogate gen</text>
+
+  <rect x="605" y="365" width="195" height="75" rx="6" fill="#1e293b" stroke="#334155" />
+  <text x="618" y="388" class="card-title">dbt Intermediate Models</text>
+  <text x="618" y="405" class="card-detail">int_order_items_enhanced</text>
+  <text x="618" y="420" class="card-detail">Point-in-time SCD2 joins</text>
+  <text x="618" y="433" class="card-detail">int_order_aggregates rollup</text>
+
+  <rect x="605" y="455" width="195" height="75" rx="6" fill="#1e293b" stroke="#8b5cf6" />
+  <text x="618" y="478" class="card-title">Airflow 3.x Task SDK</text>
+  <text x="618" y="495" class="card-detail">dbt_snapshot() → dbt_run()</text>
+  <text x="618" y="510" class="card-detail">Modular layer execution</text>
+
+  <!-- Flow Arrow 3 -> 4 -->
+  <line x1="815" y1="300" x2="850" y2="300" stroke="#8b5cf6" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- Stage 4: Marts & Quality Gate -->
+  <rect x="860" y="125" width="200" height="425" rx="10" fill="url(#grad-card)" stroke="#10b981" stroke-width="1.5" filter="url(#shadow)" />
+  <rect x="860" y="125" width="200" height="42" rx="10" fill="url(#emerald-grad)" />
+  <text x="880" y="151" class="stage-title">4. Gold Marts &amp; BI</text>
+
+  <rect x="875" y="185" width="170" height="75" rx="6" fill="#1e293b" stroke="#10b981" />
+  <text x="888" y="208" class="card-title">Dimensional Marts</text>
+  <text x="888" y="225" class="card-detail">dim_customers (LTV, RFM)</text>
+  <text x="888" y="239" class="card-detail">dim_sellers (SCD2 History)</text>
+  <text x="888" y="251" class="card-detail">dim_products (SCD2 History)</text>
+
+  <rect x="875" y="275" width="170" height="75" rx="6" fill="#1e293b" stroke="#10b981" />
+  <text x="888" y="298" class="card-title">Transactional Fact Tables</text>
+  <text x="888" y="315" class="card-detail">fct_orders (Monthly part.)</text>
+  <text x="888" y="329" class="card-detail">fct_order_items (Line item)</text>
+  <text x="888" y="343" class="card-detail">Clustered for low query bytes</text>
+
+  <rect x="875" y="365" width="170" height="75" rx="6" fill="#1e293b" stroke="#334155" />
+  <text x="888" y="388" class="card-title">dbt Quality Gate</text>
+  <text x="888" y="405" class="card-detail">unique, not_null, accepted_values</text>
+  <text x="888" y="420" class="card-detail">Referential integrity joins</text>
+  <text x="888" y="433" class="card-detail">Pipeline fails loudly on bad data</text>
+
+  <rect x="875" y="455" width="170" height="75" rx="6" fill="#1e293b" stroke="#10b981" />
+  <text x="888" y="478" class="card-title">BI &amp; Downstream</text>
+  <text x="888" y="495" class="card-detail">Tableau / PowerBI dashboards</text>
+  <text x="888" y="510" class="card-detail">Sub-second query response</text>
+
+  <!-- Bottom Badges / Stats -->
+  <rect x="50" y="565" width="1010" height="24" rx="4" fill="#0f172a" />
+  <text x="70" y="581" class="stage-sub" fill="#64748b">ARCHITECTURE PILLARS: Airflow 3.x Task SDK | dbt-core 1.12.x | BigQuery Sandbox Partitioning | Type-2 Slowly Changing Dimensions | Zero Truncate-and-Reload</text>
+</svg>

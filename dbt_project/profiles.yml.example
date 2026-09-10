@@ -1,0 +1,26 @@
+# profiles.yml.example for BigQuery
+# Copy this file to ~/.dbt/profiles.yml or specify via --profiles-dir .
+
+olist_lakehouse:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GOOGLE_CLOUD_PROJECT', 'your-gcp-project-id') }}"
+      dataset: "{{ env_var('BIGQUERY_DATASET_DEV', 'dbt_dev') }}"
+      threads: 4
+      timeout_seconds: 300
+      location: US
+      priority: interactive
+
+    prod:
+      type: bigquery
+      method: service-account
+      project: "{{ env_var('GOOGLE_CLOUD_PROJECT', 'your-gcp-project-id') }}"
+      dataset: "{{ env_var('BIGQUERY_DATASET_RAW', 'raw') }}"
+      keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS', 'credentials/service-account.json') }}"
+      threads: 8
+      timeout_seconds: 600
+      location: US
+      priority: interactive

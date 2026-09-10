@@ -1,0 +1,12 @@
+# Install Airflow via its official constraints file, not a bare pip install --
+# its dependency tree is large enough that unconstrained installs commonly break.
+# pip install "apache-airflow==3.3.1" \
+#   --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.3.1/constraints-3.12.txt"
+apache-airflow==3.3.1
+
+dbt-core==1.12.3
+dbt-bigquery>=1.12,<1.13
+
+google-cloud-bigquery>=3.0
+pandas>=2.0
+python-dotenv
