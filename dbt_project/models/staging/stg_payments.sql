@@ -19,7 +19,11 @@ cleaned AS (
         PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S', _extracted_at) AS extracted_at,
         _ingested_at AS ingested_at
     FROM source
-    WHERE order_id IS NOT NULL
+    WHERE order_id IS NOT NULL AND payment_sequential IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY order_id, payment_sequential
+        ORDER BY PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S', _extracted_at) DESC, _ingested_at DESC
+    ) = 1
 )
 
 SELECT

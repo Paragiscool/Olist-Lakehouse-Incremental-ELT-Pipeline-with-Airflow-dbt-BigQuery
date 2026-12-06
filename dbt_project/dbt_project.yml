@@ -27,14 +27,24 @@ models:
       +materialized: table
       +schema: marts
       fct_orders:
-        +materialized: table
+        +materialized: incremental
+        +unique_key: order_id
+        +incremental_strategy: merge
+        +on_schema_change: sync_all_columns
         +partition_by:
           field: order_purchase_timestamp
           data_type: timestamp
           granularity: month
         +cluster_by: ["customer_id", "order_status"]
       fct_order_items:
-        +materialized: table
+        +materialized: incremental
+        +unique_key: order_item_key
+        +incremental_strategy: merge
+        +on_schema_change: sync_all_columns
+        +partition_by:
+          field: order_purchase_timestamp
+          data_type: timestamp
+          granularity: month
         +cluster_by: ["seller_id", "product_id"]
 
 snapshots:

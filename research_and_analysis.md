@@ -20,7 +20,7 @@ from day one, and install via Airflow's official constraints file (its dependenc
 large enough that a naive `pip install apache-airflow` without constraints is a known
 source of broken installs):
 ```
-pip install "apache-airflow==3.3.1" --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.3.1/constraints-3.12.txt"
+pip install "apache-airflow==3.0.0" --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.0.0/constraints-3.12.txt"
 ```
 
 ## Transformation & testing: dbt

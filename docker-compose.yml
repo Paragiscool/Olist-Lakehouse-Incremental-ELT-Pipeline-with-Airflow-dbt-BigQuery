@@ -8,7 +8,7 @@ x-airflow-common: &airflow-common
     - AIRFLOW__CORE__FERNET_KEY=46BKJoQYlPPOexq0OhDZnIlNepKFf87WFwLbfzqJZPo=
     - AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=true
     - AIRFLOW__CORE__LOAD_EXAMPLES=false
-    - GOOGLE_APPLICATION_CREDENTIALS=/opt/airflow/credentials/gcp-key.json
+    - GOOGLE_APPLICATION_CREDENTIALS=/opt/airflow/credentials/service-account.json
     - GOOGLE_CLOUD_PROJECT=${GOOGLE_CLOUD_PROJECT:-olist-lakehouse-prod}
   volumes:
     - ./dags:/opt/airflow/dags

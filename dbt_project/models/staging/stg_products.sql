@@ -24,6 +24,10 @@ cleaned AS (
         _ingested_at AS ingested_at
     FROM source
     WHERE product_id IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY product_id
+        ORDER BY PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S', _extracted_at) DESC, _ingested_at DESC
+    ) = 1
 )
 
 SELECT

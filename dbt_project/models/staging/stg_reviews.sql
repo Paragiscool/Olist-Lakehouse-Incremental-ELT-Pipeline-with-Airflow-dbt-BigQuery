@@ -22,6 +22,10 @@ cleaned AS (
         _ingested_at AS ingested_at
     FROM source
     WHERE review_id IS NOT NULL AND order_id IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY review_id
+        ORDER BY PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S', _extracted_at) DESC, _ingested_at DESC
+    ) = 1
 )
 
 SELECT

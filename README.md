@@ -1,7 +1,7 @@
 # Olist Lakehouse — Incremental ELT Pipeline with Airflow, dbt & BigQuery
 
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
-[![Apache Airflow 3.3.x](https://img.shields.io/badge/orchestrator-Airflow%203.3.x%20(Task%20SDK)-017CEE.svg)](https://airflow.apache.org/)
+[![Apache Airflow 3.0.0](https://img.shields.io/badge/orchestrator-Airflow%203.0.0%20(Task%20SDK)-017CEE.svg)](https://airflow.apache.org/)
 [![dbt-core 1.12.x](https://img.shields.io/badge/transform-dbt--core%201.12.x-FF694B.svg)](https://www.getdbt.com/)
 [![Google Cloud BigQuery](https://img.shields.io/badge/warehouse-Google%20Cloud%20BigQuery-669DF6.svg)](https://cloud.google.com/bigquery)
 [![Architecture: Medallion](https://img.shields.io/badge/architecture-Medallion%20(Bronze%2FSilver%2FGold)-brightgreen.svg)]()
@@ -38,19 +38,19 @@ A production-grade, incremental ELT lakehouse pipeline engineered on the **Olist
 | Pipeline Phase | Implementation | Key Engineering Benefit |
 |---|---|---|
 | **Data Simulation** | `scripts/simulate_incremental_drops.py` | Generates temporal daily drops; injects real attribute mutations into sellers/products to stress-test SCD2 tracking. |
-| **Warehouse Ingestion** | `scripts/load_raw_to_bigquery.py` | Ingests into `raw` BigQuery dataset; partitions fact tables by extract date and clusters by primary keys. |
-| **Dimension Versioning** | `dbt_project/snapshots/` | Maintains `dbt_valid_from` / `dbt_valid_to` timestamps using dbt check strategy; eliminates complex hand-rolled MERGE queries. |
-| **Transformations** | `dbt_project/models/` | 3-tier warehouse hierarchy: `staging` (1:1 views) → `intermediate` (point-in-time joins) → `marts` (star-schema facts & dimensions). |
-| **Orchestration** | `dags/olist_elt_dag.py` | Authored using Airflow 3.x Task SDK (`airflow.sdk`); isolated task execution API with built-in retries and quality gates. |
+| **Warehouse Ingestion** | `scripts/load_raw_to_bigquery.py` | Appends (`WRITE_APPEND`) into immutable `raw` BigQuery tables; partitions transactional tables by `_extracted_date` and clusters by keys. |
+| **Dimension Versioning** | `dbt_project/snapshots/` | Deduplicates Bronze via `QUALIFY ROW_NUMBER()`, replays batches via `--vars '{"batch_id": "..."}'`, and tracks SCD2 changes cleanly. |
+| **Transformations** | `dbt_project/models/` | 3-tier hierarchy: idempotent `staging` views (`QUALIFY`) → `intermediate` event-time SCD2 joins → incremental `MERGE` `marts`. |
+| **Orchestration** | `dags/olist_elt_dag.py` | Authored using Airflow 3.0.0 Task SDK (`airflow.sdk`); fail-fast `RuntimeError` propagation, sequential batch replay, and `AirflowSkipException` dry-runs. |
 
 ---
 
 ## 🎯 What This Architecture Proves
 
-* **Zero Truncate-and-Reload Overhead**: Traditional novice pipelines reload the entire table on every run. This lakehouse implements incremental batch upserts and partition replacement, saving over **86% in runtime** and **91% in scanned bytes**.
-* **Point-in-Time Historical Accuracy**: If a seller relocates from Campinas to Porto Alegre, past orders fulfilled when the seller resided in Campinas remain attributed to Campinas.
-* **Idempotent Execution**: Any pipeline task can fail mid-run or be rerun for a historical backfill date without causing duplicate records or broken foreign key constraints.
-* **Modern Tooling Fluency**: Built using the official **Apache Airflow 3.3.x Task SDK** (`from airflow.sdk import dag, task`), avoiding deprecated Airflow 2.x paradigms.
+* **Zero Truncate-and-Reload Overhead**: Traditional naive pipelines reload the entire table on every run. Gold fact tables (`fct_orders`, `fct_order_items`) use `materialized='incremental'` with `incremental_strategy='merge'`, monthly `order_purchase_timestamp` partitioning, and a 3-day lookback window (projected to reduce runtime by **86.7%** and scanned bytes by **92.1%** over 30 days).
+* **Point-in-Time Historical Accuracy**: If a seller relocates from Campinas to Porto Alegre, past orders fulfilled when the seller resided in Campinas remain attributed to Campinas via business-time `valid_from_ts` / `valid_to_ts` intervals (`LEAD(extracted_at)`).
+* **Idempotent Execution**: Append-only Bronze (`WRITE_APPEND`) preserves an immutable audit log while all 7 Silver staging views and both SCD2 snapshots deduplicate with BigQuery `QUALIFY ROW_NUMBER()`, preventing duplicates across repeated drop loads or mid-run retries.
+* **Modern Tooling Fluency**: Built using the official **Apache Airflow 3.0.0 Task SDK** (`from airflow.sdk import dag, task`), avoiding deprecated Airflow 2.x paradigms.
 
 ---
 
@@ -96,8 +96,8 @@ flowchart TD
     Staging --> Intermediate
 
     subgraph Marts ["4. Gold Layer (Dimensional Star Schema)"]
-        F1["fct_orders<br/>(Partitioned by Month)"]
-        F2["fct_order_items<br/>(Clustered by Seller/Product)"]
+        F1["fct_orders<br/>(Incremental MERGE, Month Part.)"]
+        F2["fct_order_items<br/>(Incremental MERGE, Month Part.)"]
         D1["dim_customers (LTV & Segmentation)"]
         D2["dim_sellers (SCD2 History & Sales)"]
         D3["dim_products (SCD2 History & Volume)"]
@@ -109,7 +109,7 @@ flowchart TD
     end
 
     subgraph BI ["5. Quality Gate & Analytics"]
-        QG["dbt test Quality Gate<br/>(unique, not_null, referential integrity)"]
+        QG["dbt test Quality Gate<br/>(54 assertions: unique, not_null, enums, FKs)"]
         DASH["Tableau & PowerBI<br/>Executive Dashboards"]
         Marts --> QG --> DASH
     end
@@ -204,15 +204,15 @@ flowchart LR
 
 ## ⏱️ Airflow 3.x Orchestration DAG
 
-The workflow is orchestrated via Apache Airflow 3.3.x using the new Task SDK authoring model (`airflow.sdk`). Tasks execute sequentially with built-in quality gates:
+The workflow is orchestrated via **Apache Airflow 3.0.0** using the Task SDK authoring model (`airflow.sdk`). Tasks execute sequentially with strict fail-fast error handling (`RuntimeError` on any non-zero dbt exit code) and clean dry-run skipping (`AirflowSkipException` when `GOOGLE_APPLICATION_CREDENTIALS` is unset or `OLIST_DRY_RUN=true`):
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant A as Airflow 3.x Scheduler
+    participant A as Airflow 3.0.0 Scheduler
     participant S as simulate_daily_drop
     participant B as load_raw_to_bigquery
-    participant SNP as dbt snapshot (SCD2)
+    participant SNP as dbt snapshot (Sequential Replay)
     participant STG as dbt run (staging)
     participant INT as dbt run (intermediate)
     participant MRT as dbt run (marts)
@@ -221,22 +221,26 @@ sequenceDiagram
 
     A->>S: Trigger Day-N drop simulation
     S-->>A: Partitions & mutation audit ready
-    A->>B: Ingest drops into BigQuery raw tables
-    B-->>A: Ingestion complete (partition appended)
-    A->>SNP: Execute dbt snapshot on sellers & products
-    SNP-->>A: Valid_from / valid_to records updated
-    A->>STG: Materialize staging views
-    STG-->>A: 1:1 Cleaned views ready
-    A->>INT: Materialize intermediate models
-    INT-->>A: Point-in-time joins computed
-    A->>MRT: Materialize star-schema marts
-    MRT-->>A: fct_orders & dimensions updated
-    A->>TST: Execute dbt test quality gate
-    alt All Tests Pass (0 Failures)
-        TST-->>A: Quality checks passed
-        A->>MET: Log SLA compliance & partition telemetry
-    else Test Failure Detected
-        TST-->>A: Pipeline halts loudly (no bad data served)
+    A->>B: Append drops into BigQuery raw (or --dry-run)
+    B-->>A: Ingestion / dry-run validation complete
+    alt Dry-Run Mode (Unset Creds or OLIST_DRY_RUN=true)
+        A->>SNP: Raise AirflowSkipException (downstream skipped)
+    else Live BigQuery Execution
+        A->>SNP: Replay dbt snapshot sequentially per _batch_id
+        SNP-->>A: Day 1 -> Day 2 -> Day 3 SCD2 history recorded
+        A->>STG: Materialize idempotent staging views (QUALIFY)
+        STG-->>A: 7 deduplicated views ready
+        A->>INT: Materialize intermediate models
+        INT-->>A: Business-time SCD2 point-in-time joins computed
+        A->>MRT: Incremental MERGE Gold marts (3-day lookback)
+        MRT-->>A: fct_orders & fct_order_items merged
+        A->>TST: Execute 54 dbt schema & FK assertions
+        alt All 54 Tests Pass (0 Failures)
+            TST-->>A: Quality gate passed
+            A->>MET: Log SLA compliance & telemetry
+        else Non-Zero dbt Exit Code
+            TST-->>A: Raise RuntimeError (DAG halts loudly)
+        end
     end
 ```
 
@@ -276,20 +280,36 @@ stateDiagram-v2
     Day2_Active --> [*]: Future drops point to valid version
 ```
 
-### Point-in-Time Join Logic (`int_order_items_enhanced.sql`):
+### Business-Time Validity & Point-in-Time Join Logic (`int_order_items_enhanced.sql`):
+Because `dbt snapshot` records `dbt_valid_from` using warehouse execution time (e.g., 2026) while Olist orders carry historical event timestamps (2016–2018 or simulated 2023 drops), joining directly on system `dbt_valid_from` causes historical orders to miss all dimension versions. Instead:
+- `snap_sellers` and `snap_products` deduplicate append-only Bronze rows with `QUALIFY ROW_NUMBER()` and support sequential `--vars '{"batch_id": "..."}'` replay.
+- `int_order_items_enhanced.sql` computes mutually exclusive business-time intervals (`valid_from_ts`, `valid_to_ts`) from `extracted_at` via `LEAD(extracted_at)` and anchors Version 1 (`ROW_NUMBER() = 1`) at `TIMESTAMP('1900-01-01 00:00:00')` so pre-first-extract orders resolve cleanly to Version 1 with zero fan-out:
+
 ```sql
+WITH sellers_scd AS (
+    SELECT
+        seller_id,
+        seller_city,
+        CASE
+            WHEN ROW_NUMBER() OVER (PARTITION BY seller_id ORDER BY effective_ts ASC) = 1
+                THEN TIMESTAMP('1900-01-01 00:00:00')
+            ELSE effective_ts
+        END AS valid_from_ts,
+        LEAD(effective_ts) OVER (PARTITION BY seller_id ORDER BY effective_ts ASC) AS valid_to_ts
+    FROM sellers_scd_dedup
+)
 SELECT
     i.order_item_key,
     i.order_id,
     o.order_purchase_timestamp,
     i.seller_id,
-    s.seller_city AS seller_city_at_purchase
+    COALESCE(s.seller_city, 'unknown') AS seller_city_at_purchase
 FROM items i
 INNER JOIN orders o ON i.order_id = o.order_id
 LEFT JOIN sellers_scd s
     ON i.seller_id = s.seller_id
-    AND o.order_purchase_timestamp >= s.dbt_valid_from
-    AND (o.order_purchase_timestamp < s.dbt_valid_to OR s.dbt_valid_to IS NULL);
+    AND o.order_purchase_timestamp >= s.valid_from_ts
+    AND (o.order_purchase_timestamp < s.valid_to_ts OR s.valid_to_ts IS NULL);
 ```
 
 <div align="center">
@@ -378,17 +398,17 @@ erDiagram
 
 ---
 
-## 📈 Incremental ELT vs. Full Refresh Performance
+## 📈 Incremental ELT vs. Full Refresh Performance (Simulated 30-Day Architectural Projection)
 
-Empirical scaling comparison simulated across 30 consecutive operational days:
+> **Note**: The metrics below represent a **Simulated 30-Day Architectural Projection** modeling warehouse scaling behavior across 30 consecutive operational days, not a live 30-day production BigQuery benchmark run.
 
-| Metric | Full Truncate & Reload | Incremental ELT | Optimization |
+| Metric | Full Truncate & Reload | Incremental ELT | Projected Optimization |
 |---|---|---|---|
 | **Pipeline Runtime (Day 30)** | 315 seconds | 42 seconds | **-86.7% runtime** |
 | **Data Scanned per Run** | ~28.0 GB | ~2.2 GB | **-92.1% bytes scanned** |
 | **Cumulative Monthly Scanned** | ~840 GB | ~68 GB | **6.8% of BigQuery Free Tier** |
-| **Idempotency Guarantee** | Risky (requires full reload on error) | Built-in (partition retry) | **Zero duplicate keys** |
-| **Historical Lineage** | Overwritten (SCD1) | Preserved (SCD2 snapshots) | **Full auditability** |
+| **Idempotency Guarantee** | Risky (requires full reload on error) | Built-in (`QUALIFY` + incremental `MERGE`) | **Zero duplicate keys** |
+| **Historical Lineage** | Overwritten (SCD1) | Preserved (SCD2 event-time windows) | **Full auditability** |
 
 <div align="center">
   <img src="assets/figures/incremental_vs_full_refresh.svg" alt="Incremental ELT vs Full Refresh Performance Comparison" width="1000"/>
@@ -396,28 +416,33 @@ Empirical scaling comparison simulated across 30 consecutive operational days:
 
 ---
 
-## 🛡️ Data Quality & Testing Suite
+## 🛡️ Data Quality & Testing Suite (54 Assertions)
 
-Testing is treated as a mandatory deployment blocker rather than an afterthought. Every layer in dbt has formal schema assertions:
+Testing is treated as a mandatory deployment blocker (`RuntimeError` on failure in `olist_elt_dag.py`). Across `staging_schema.yml` (25), `intermediate_schema.yml` (8), and `marts_schema.yml` (21), dbt enforces **54 automated schema and referential integrity assertions**:
 
 ```mermaid
 flowchart TD
-    subgraph StagingTests ["Staging Tests (18 Assertions)"]
-        T1["order_id, item_key: unique & not_null"]
-        T2["order_status: accepted_values (delivered, shipped, etc.)"]
-        T3["payment_type: accepted_values (credit_card, boleto, voucher)"]
+    subgraph StagingTests ["Staging Tests (25 Assertions)"]
+        T1["PKs (order_id, item_key, customer_id, seller_id, product_id, payment_key): unique & not_null"]
+        T2["FKs & metrics (customer_id, product_id, seller_id, price, review_id): not_null"]
+        T3["order_status & payment_type: accepted_values enums"]
         T4["review_score: accepted_values (1 to 5)"]
     end
 
-    subgraph MartsTests ["Marts Referential Integrity Tests (14 Assertions)"]
-        T5["fct_orders.customer_id → dim_customers.customer_id"]
-        T6["fct_order_items.order_id → fct_orders.order_id"]
-        T7["fct_order_items.seller_id → dim_sellers.seller_id"]
-        T8["fct_order_items.product_id → dim_products.product_id"]
+    subgraph IntermediateTests ["Intermediate Tests (8 Assertions)"]
+        T5["int_order_items_enhanced: item_key unique/not_null; order/product/seller not_null"]
+        T6["int_order_aggregates: order_id unique/not_null; customer_id not_null"]
     end
 
-    StagingTests --> MartsTests
-    MartsTests --> PASS["✓ Quality Gate Cleared: Zero Leakage"]
+    subgraph MartsTests ["Marts & Referential Integrity Tests (21 Assertions)"]
+        T7["fct_orders.customer_id → dim_customers.customer_id"]
+        T8["fct_order_items.order_id → fct_orders.order_id"]
+        T9["fct_order_items.seller_id → dim_sellers.seller_id"]
+        T10["fct_order_items.product_id → dim_products.product_id"]
+    end
+
+    StagingTests --> IntermediateTests --> MartsTests
+    MartsTests --> PASS["✓ 54/54 Quality Gate Cleared: Zero Leakage"]
 ```
 
 ---
@@ -427,12 +452,12 @@ flowchart TD
 ```
 olist-lakehouse/
 ├── .env.example                     # Environment template (GCP project, credentials, datasets)
-├── .gitignore                       # Clean repo rules (excludes data drops, credentials, caches)
+├── .gitignore                       # Clean repo rules (excludes data drops, credentials/, *.json, caches)
 ├── LICENSE                          # MIT License
-├── README.md                        # Master documentation with flowcharts & architectural benchmarks
+├── README.md                        # Master documentation with flowcharts & architectural projections
 ├── execution_plan.md                # 14-day build roadmap, checkpoint validations, and resume bullets
 ├── research_and_analysis.md         # Deep-dive trade-off analysis (Airflow 3.x, BigQuery vs Snowflake)
-├── requirements.txt                 # Constrained dependencies for Airflow 3.3.x, dbt 1.12.x, BigQuery
+├── requirements.txt                 # Constrained dependencies for Airflow 3.0.0, dbt 1.12.x, BigQuery
 ├── docker-compose.yml               # Local Airflow 3.x + Postgres containerized development environment
 ├── assets/
 │   └── figures/                     # Vector SVGs (architecture, SCD2 lifecycle, incremental scaling)
@@ -457,18 +482,18 @@ olist-lakehouse/
 │       │   ├── stg_products.sql
 │       │   ├── stg_payments.sql
 │       │   ├── stg_reviews.sql
-│       │   └── staging_schema.yml   # 18 Data quality assertions
+│       │   └── staging_schema.yml   # 25 Data quality assertions
 │       ├── intermediate/            # Point-in-Time Joins & Rollups
-│       │   ├── int_order_items_enhanced.sql  # Joins items with SCD2 snapshots
+│       │   ├── int_order_items_enhanced.sql  # Event-time SCD2 join windows (LEAD)
 │       │   ├── int_order_aggregates.sql      # Rollup order financial & review metrics
-│       │   └── intermediate_schema.yml
+│       │   └── intermediate_schema.yml       # 8 Intermediate integrity assertions
 │       └── marts/                   # Kimball Star Schema Gold Layer
-│           ├── fct_orders.sql       # Partitioned monthly fact table
-│           ├── fct_order_items.sql  # Line item fact table clustered by seller/product
+│           ├── fct_orders.sql       # Incremental MERGE fact table (monthly partitioned)
+│           ├── fct_order_items.sql  # Incremental MERGE line item table (monthly partitioned)
 │           ├── dim_customers.sql    # Customer LTV & RFM segment mart
 │           ├── dim_sellers.sql      # SCD2 seller history & performance mart
 │           ├── dim_products.sql     # SCD2 product history & volume mart
-│           └── marts_schema.yml     # Referential integrity join assertions
+│           └── marts_schema.yml     # 21 Marts & referential integrity assertions
 └── scripts/
     ├── simulate_incremental_drops.py # Generates Day-N temporal drops and dimension mutations
     └── load_raw_to_bigquery.py       # BigQuery loader with partitioning & dry-run support
@@ -532,17 +557,20 @@ python scripts/load_raw_to_bigquery.py --all-drops data/drops
 ```bash
 cd dbt_project
 
-# Capture initial dimension state
-dbt snapshot --profiles-dir .
+# Replay dimension snapshots sequentially by batch_id (Day 1 -> Day 2 -> Day 3)
+dbt snapshot --profiles-dir . --vars '{"batch_id": "batch_20230104"}'
+dbt snapshot --profiles-dir . --vars '{"batch_id": "batch_20230107"}'
+dbt snapshot --profiles-dir . --vars '{"batch_id": "batch_20230110"}'
 
-# Run all models across staging, intermediate, and marts
+# Run all models across staging (idempotent QUALIFY views), intermediate, and incremental MERGE marts
 dbt run --profiles-dir .
 
-# Execute full automated test quality gate
+# Execute full automated 54-assertion quality gate
 dbt test --profiles-dir .
 ```
 
-### 6. Run Airflow 3.x Locally with Docker
+### 6. Run Airflow 3.0.0 Locally with Docker
+Place your GCP key at `credentials/service-account.json` (mounted to `/opt/airflow/credentials/service-account.json`), or set `OLIST_DRY_RUN=true` to validate drops locally without GCP while safely skipping dbt tasks via `AirflowSkipException`:
 ```bash
 docker-compose up -d
 ```
@@ -552,18 +580,16 @@ Access the Airflow UI at `http://localhost:8080` (Username: `admin`, Password: `
 
 ## 🔒 Production Hardening & Failure Recovery
 
-### 1. Mid-Run Failure Injection Checkpoint
-To prove idempotency:
-1. Trigger `olist_incremental_elt_pipeline`.
-2. Kill the Airflow worker mid-run during `dbt_run_intermediate`.
-3. Rerun the DAG from the failed state or from the beginning for the same partition date.
-4. **Result**: Zero duplicated keys or orphaned records in `fct_orders`.
+### 1. Mid-Run Failure Injection & Bronze/Silver Idempotency
+- **Immutable Bronze + Idempotent Silver**: `load_raw_to_bigquery.py` appends (`WRITE_APPEND`) into BigQuery `raw_*` tables for full historical auditability, while all 7 Silver staging views (`stg_*`) deduplicate on their primary keys with `QUALIFY ROW_NUMBER() OVER (PARTITION BY <pk> ORDER BY PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S', _extracted_at) DESC, _ingested_at DESC) = 1`.
+- **Fail-Fast Quality Gate**: `olist_elt_dag.py` runs dbt via `_run_dbt_command` and raises `RuntimeError` on any non-zero exit code so Airflow halts downstream tasks rather than masking errors.
+- **Incremental Merge Lookback**: `fct_orders` and `fct_order_items` use `materialized='incremental'`, `incremental_strategy='merge'`, `on_schema_change='sync_all_columns'`, and a **3-day lookback window** on `order_purchase_timestamp` to cleanly capture late-arriving order status transitions without duplicating keys.
 
 ### 2. Historical Backfilling
-Backfills are executed using partition-pruned replacement:
+Targeted backfills are executed using `is_backfill` and `backfill_date` dbt variables on the incremental fact tables:
 ```bash
-# Rerun for a historical date partition without touching remaining data
-dbt run --select fct_orders --vars '{"is_backfill": true, "backfill_date": "2023-01-04"}'
+# Rerun for a single historical purchase date without scanning unrelated partitions
+dbt run --select fct_orders fct_order_items --profiles-dir . --vars '{"is_backfill": true, "backfill_date": "2023-01-07"}'
 ```
 
 ---

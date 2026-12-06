@@ -10,9 +10,11 @@
     )
 }}
 
+{% set target_batch_id = var('batch_id', none) %}
+
 SELECT
     product_id,
-    COALESCE(LOWER(TRIM(product_category_name)), 'n/a') AS product_category_name,
+    COALESCE(LOWER(TRIM(product_category_name)), 'unassigned') AS product_category_name,
     CAST(product_name_lenght AS INT64) AS product_name_length,
     CAST(product_description_lenght AS INT64) AS product_description_length,
     CAST(product_photos_qty AS INT64) AS product_photos_qty,
@@ -23,5 +25,13 @@ SELECT
     PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S', _extracted_at) AS extracted_at,
     _batch_id
 FROM {{ source('raw', 'raw_products') }}
+WHERE product_id IS NOT NULL
+{% if target_batch_id %}
+    AND _batch_id = '{{ target_batch_id }}'
+{% endif %}
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY product_id
+    ORDER BY PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S', _extracted_at) DESC, _ingested_at DESC
+) = 1
 
 {% endsnapshot %}

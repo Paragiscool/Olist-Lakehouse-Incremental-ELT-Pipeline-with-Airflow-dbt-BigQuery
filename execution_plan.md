@@ -56,7 +56,7 @@ Architecture diagram, README polish.
 - Implemented Type-2 slowly changing dimensions via dbt snapshots for sellers and
   products, preserving full historical attribute lineage across simulated incremental
   drops
-- Enforced data quality with [X]+ dbt tests wired into the Airflow DAG, causing failures
+- Enforced data quality with 54 dbt tests (25 staging, 8 intermediate, 21 marts) wired into the Airflow DAG, causing failures
   to alert loudly instead of silently loading bad data
 - Orchestrated scheduling, retries, and backfills via Airflow 3.x's Task SDK, proving
   idempotency under mid-run failure injection

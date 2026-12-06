@@ -19,7 +19,7 @@ olist_lakehouse:
       method: service-account
       project: "{{ env_var('GOOGLE_CLOUD_PROJECT', 'your-gcp-project-id') }}"
       dataset: "{{ env_var('BIGQUERY_DATASET_RAW', 'raw') }}"
-      keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS', 'credentials/service-account.json') }}"
+      keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS', '../credentials/service-account.json') }}"
       threads: 8
       timeout_seconds: 600
       location: US

@@ -16,37 +16,71 @@ orders AS (
     FROM {{ ref('stg_orders') }}
 ),
 
--- Join with sellers SCD2 snapshot based on valid_from and valid_to
-sellers_scd AS (
-    SELECT 
+-- Deduplicate snapshot rows per entity + business extraction timestamp to prevent join fan-out
+sellers_scd_dedup AS (
+    SELECT
         seller_id,
         seller_city,
         seller_state,
         seller_zip_code_prefix,
-        dbt_valid_from,
-        dbt_valid_to
+        COALESCE(extracted_at, dbt_valid_from) AS effective_ts
     FROM {{ ref('snap_sellers') }}
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY seller_id, COALESCE(extracted_at, dbt_valid_from)
+        ORDER BY dbt_valid_from DESC
+    ) = 1
 ),
 
--- Join with products SCD2 snapshot based on valid_from and valid_to
+-- Build mutually exclusive business-time SCD2 windows; Version 1 covers all orders prior to Version 2
+sellers_scd AS (
+    SELECT
+        seller_id,
+        seller_city,
+        seller_state,
+        seller_zip_code_prefix,
+        CASE
+            WHEN ROW_NUMBER() OVER (PARTITION BY seller_id ORDER BY effective_ts ASC) = 1
+                THEN TIMESTAMP('1900-01-01 00:00:00')
+            ELSE effective_ts
+        END AS valid_from_ts,
+        LEAD(effective_ts) OVER (
+            PARTITION BY seller_id
+            ORDER BY effective_ts ASC
+        ) AS valid_to_ts
+    FROM sellers_scd_dedup
+),
+
+products_scd_dedup AS (
+    SELECT
+        product_id,
+        product_category_name,
+        product_weight_g,
+        ROUND(product_length_cm * product_height_cm * product_width_cm, 2) AS product_volume_cm3,
+        COALESCE(extracted_at, dbt_valid_from) AS effective_ts
+    FROM {{ ref('snap_products') }}
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY product_id, COALESCE(extracted_at, dbt_valid_from)
+        ORDER BY dbt_valid_from DESC
+    ) = 1
+),
+
+-- Build mutually exclusive business-time SCD2 windows; Version 1 covers all orders prior to Version 2
 products_scd AS (
     SELECT
         product_id,
         product_category_name,
         product_weight_g,
         product_volume_cm3,
-        dbt_valid_from,
-        dbt_valid_to
-    FROM (
-        SELECT 
-            product_id,
-            product_category_name,
-            product_weight_g,
-            ROUND(product_length_cm * product_height_cm * product_width_cm, 2) AS product_volume_cm3,
-            dbt_valid_from,
-            dbt_valid_to
-        FROM {{ ref('snap_products') }}
-    )
+        CASE
+            WHEN ROW_NUMBER() OVER (PARTITION BY product_id ORDER BY effective_ts ASC) = 1
+                THEN TIMESTAMP('1900-01-01 00:00:00')
+            ELSE effective_ts
+        END AS valid_from_ts,
+        LEAD(effective_ts) OVER (
+            PARTITION BY product_id
+            ORDER BY effective_ts ASC
+        ) AS valid_to_ts
+    FROM products_scd_dedup
 )
 
 SELECT
@@ -74,9 +108,9 @@ INNER JOIN orders o
     ON i.order_id = o.order_id
 LEFT JOIN sellers_scd s
     ON i.seller_id = s.seller_id
-    AND o.order_purchase_timestamp >= s.dbt_valid_from
-    AND (o.order_purchase_timestamp < s.dbt_valid_to OR s.dbt_valid_to IS NULL)
+    AND o.order_purchase_timestamp >= s.valid_from_ts
+    AND (o.order_purchase_timestamp < s.valid_to_ts OR s.valid_to_ts IS NULL)
 LEFT JOIN products_scd p
     ON i.product_id = p.product_id
-    AND o.order_purchase_timestamp >= p.dbt_valid_from
-    AND (o.order_purchase_timestamp < p.dbt_valid_to OR p.dbt_valid_to IS NULL)
+    AND o.order_purchase_timestamp >= p.valid_from_ts
+    AND (o.order_purchase_timestamp < p.valid_to_ts OR p.valid_to_ts IS NULL)
